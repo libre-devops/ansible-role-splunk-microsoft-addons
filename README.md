@@ -18,7 +18,7 @@ Sets up the Splunk Add-on for Microsoft Security and the Splunk Add-on for Micro
 
 ---
 
-> **Status:** run on 30 December 2026 against Splunk Enterprise 10.4.6 with the Splunk Add-on for Microsoft Security 5.1.0 and the Splunk Add-on for Microsoft Cloud Services 6.3.5, signing in to Microsoft with a certificate. CI tests it against a mock built from what that Splunk answered. [Confirmed and assumed](#confirmed-and-assumed) says what has and has not been tried.
+> **Status:** run on 30 December 2026 against Splunk Enterprise 10.4.6 with the Splunk Add-on for Microsoft Security 5.1.0 and the Splunk Add-on for Microsoft Cloud Services 6.3.5, signing in to Microsoft with a certificate. The same day it set up a server built from nothing, run by [SIEMbiosis](https://github.com/libre-devops/siembiosis/tree/main/stacks/06-splunk-addons) through a Bastion: both accounts and three inputs in 13 seconds, with incidents in Splunk's index ten seconds later. CI tests it against a mock built from what that Splunk answered. [Confirmed and assumed](#confirmed-and-assumed) says what has and has not been tried.
 
 ## What it does
 
