@@ -27,6 +27,7 @@ Test helpers:
   GET    /mock/state      every object, with its secrets in clear, and the credentials kept
   GET    /mock/stats      request counters
   POST   /mock/set        {"kvstore": "failed"}, {"unavailable": N} for N answers of 503,
+                          {"starting": N} for a key value store that says starting N times,
                           {"app": "...", "version": "..."}, {"app": "...", "disabled": true}
                           or {"app": "...", "installed": false}
   POST   /mock/shutdown   stop the server
@@ -168,6 +169,7 @@ class State:
     def __init__(self):
         self.lock = threading.Lock()
         self.kvstore = "ready"
+        self.starting = 0
         self.unavailable = 0
         self.apps = {
             SECURITY: {
@@ -185,7 +187,14 @@ class State:
         self.objects = {app: {handler: {} for handler in handlers} for app, handlers in HANDLERS.items()}
         # {app: {"realm:name:": password}}
         self.credentials = {app: {} for app in HANDLERS}
-        self.stats = {"requests": 0, "reads": 0, "writes": 0, "refused_sign_ins": 0, "unavailable": 0}
+        self.stats = {
+            "requests": 0,
+            "reads": 0,
+            "writes": 0,
+            "refused_sign_ins": 0,
+            "unavailable": 0,
+            "starting": 0,
+        }
 
 
 STATE = State()
@@ -245,7 +254,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.refuse(401, "Unauthorized")
             STATE.stats["reads" if method == "GET" else "writes"] += 1
             if parts == ["services", "server", "info"] and method == "GET":
-                content = {"version": "10.4.6", "serverName": "splunk", "kvStoreStatus": STATE.kvstore}
+                store = STATE.kvstore
+                if STATE.starting > 0:
+                    STATE.starting -= 1
+                    STATE.stats["starting"] += 1
+                    store = "starting"
+                content = {"version": "10.4.6", "serverName": "splunk", "kvStoreStatus": store}
                 return self.entries(200, [("server-info", content)])
             if parts[:3] == ["services", "apps", "local"] and len(parts) == 4 and method == "GET":
                 app = STATE.apps.get(parts[3])
@@ -273,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
                 STATE.kvstore = asked["kvstore"]
             if "unavailable" in asked:
                 STATE.unavailable = int(asked["unavailable"])
+            if "starting" in asked:
+                STATE.starting = int(asked["starting"])
             if "app" in asked:
                 if asked.get("installed") is False:
                     STATE.apps.pop(asked["app"], None)

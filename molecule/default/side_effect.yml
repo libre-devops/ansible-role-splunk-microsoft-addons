@@ -132,19 +132,20 @@
           - splunk_microsoft_addons_results | selectattr('changed') | list | length == 0
         quiet: true
 
-- name: A token signs in, and a Splunk that is reloading is asked again
+- name: A token signs in, and a Splunk that is still starting is waited for
   hosts: localhost
   gather_facts: false
   vars_files:
     - vars.yml
   tasks:
-    - name: Ask the mock to be unavailable for the next two requests
+    - name: Ask the mock to be unavailable twice, and then to say its key value store is starting, once
       ansible.builtin.uri:
         url: "{{ mock_url }}/mock/set"
         method: POST
         body_format: json
         body:
           unavailable: 2
+          starting: 1
 
     - name: Run the role with a token
       ansible.builtin.include_role:
@@ -152,6 +153,7 @@
       vars:
         splunk_microsoft_addons_password: ""
         splunk_microsoft_addons_token: molecule-splunk-token
+        splunk_microsoft_addons_wait: 30
         splunk_microsoft_addons_incidents: "{{ incidents }}"
 
     - name: Check it got through and changed nothing

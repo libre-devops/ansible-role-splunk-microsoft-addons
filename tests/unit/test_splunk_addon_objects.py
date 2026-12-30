@@ -295,6 +295,24 @@ def test_server_gives_the_version_and_the_key_value_store():
     assert client(opener).server() == {"version": "10.4.6", "kvstore": "ready"}
 
 
+def test_a_key_value_store_that_is_starting_is_waited_for_when_asked():
+    starting = listed(info={"version": "10.4.6", "kvStoreStatus": "starting"})
+    ready = listed(info={"version": "10.4.6", "kvStoreStatus": "ready"})
+    sleeps = []
+    opener = FakeOpener(starting, starting, ready)
+    assert client(opener, sleeps).server(wait=60, store=True)["kvstore"] == "ready"
+    assert sleeps == [m.STORE_PAUSE, m.STORE_PAUSE]
+    # Nobody asked, or no time was given: the first answer stands.
+    assert client(FakeOpener(starting, ready)).server(wait=60)["kvstore"] == "starting"
+    assert client(FakeOpener(starting, ready)).server(store=True)["kvstore"] == "starting"
+    # Time runs out: the last answer stands, and a store that failed is not asked about again.
+    assert client(FakeOpener(*[starting] * 50)).server(wait=5, store=True)["kvstore"] == "starting"
+    failed = listed(info={"version": "10.4.6", "kvStoreStatus": "failed"})
+    opener = FakeOpener(failed, ready)
+    assert client(opener).server(wait=60, store=True)["kvstore"] == "failed"
+    assert len(opener.calls) == 1
+
+
 def test_a_refused_sign_in_says_so():
     with pytest.raises(m.SplunkError, match="refused the sign-in"):
         client(FakeOpener(http_error(401, "Unauthorized"))).server()

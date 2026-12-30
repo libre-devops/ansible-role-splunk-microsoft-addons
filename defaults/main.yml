@@ -10,7 +10,7 @@ splunk_microsoft_addons_password_file: ""
 splunk_microsoft_addons_token: ""
 splunk_microsoft_addons_validate_certs: true
 splunk_microsoft_addons_timeout: 60
-# Seconds to wait for a Splunk that is still starting.
+# Seconds to wait for a Splunk, and its key value store, that is still starting.
 splunk_microsoft_addons_wait: 0
 
 # The app registration both add-ons sign in to Microsoft as, with a certificate or a client

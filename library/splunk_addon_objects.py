@@ -117,7 +117,9 @@ options:
     choices: [ready, ignore]
     default: ignore
   wait:
-    description: Seconds to wait for Splunk to answer before giving up, for a Splunk that is still starting.
+    description:
+      - Seconds to wait for Splunk to answer before giving up, for a Splunk that is still starting.
+        With I(kvstore=ready), a key value store that reports C(starting) is given as long.
     type: int
     default: 0
   timeout:
@@ -250,6 +252,9 @@ RETRY_STATUSES = (502, 503, 504)
 RETRIES = 5
 HANDLER_ERROR = re.compile(r'from python handler: "(.*)"\. See splunkd\.log', re.DOTALL)
 REST_ERROR = re.compile(r"REST Error \[(\d{3})\]")
+# Seconds between looks at a key value store that is still starting.
+STORE_PAUSE = 5
+
 KVSTORE_HELP = (
     "Add-ons that keep their checkpoints there collect nothing until it is. Splunk's mongod.log says why: "
     "its MongoDB 8.0 does not start on Linux 6.19 or later, for one."
@@ -463,16 +468,25 @@ class SplunkClient:
 
     # Splunk itself ---------------------------------------------------------------------------
 
-    def server(self, wait=0):
+    def server(self, wait=0, store=False):
         """Splunk's version and the state of its key value store, which is also the first sign
-        that the address and the sign-in are right."""
-        try:
-            content = self.content("/services/server/info", wait=wait)
-        except SplunkError as error:
-            if error.status == 401:
-                raise SplunkError(f"Splunk at {self.root} refused the sign-in.", 401) from error
-            raise
-        return {"version": str(content.get("version", "")), "kvstore": str(content.get("kvStoreStatus", ""))}
+        that the address and the sign-in are right. With store, a key value store that is still
+        starting is given the same time as Splunk itself."""
+        give_up = self.clock() + wait
+        while True:
+            try:
+                content = self.content("/services/server/info", wait=wait)
+            except SplunkError as error:
+                if error.status == 401:
+                    raise SplunkError(f"Splunk at {self.root} refused the sign-in.", 401) from error
+                raise
+            found = {
+                "version": str(content.get("version", "")),
+                "kvstore": str(content.get("kvStoreStatus", "")),
+            }
+            if not store or found["kvstore"] != "starting" or self.clock() >= give_up:
+                return found
+            self.sleep(STORE_PAUSE)
 
     def app(self, name):
         """An add-on's version, or why it cannot be used."""
@@ -712,7 +726,7 @@ def main():
     try:
         for wanted in params["objects"]:
             check_object(wanted)
-        server = client.server(wait=params["wait"])
+        server = client.server(wait=params["wait"], store=params["kvstore"] == "ready")
         if params["kvstore"] == "ready" and server["kvstore"] != "ready":
             state = server["kvstore"] or "not reported"
             raise SplunkError(f"Splunk's key value store is {state}, not ready. {KVSTORE_HELP}")

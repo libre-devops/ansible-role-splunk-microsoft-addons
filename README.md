@@ -159,7 +159,7 @@ Give one of these, and only one:
 
 Splunk ships with a TLS certificate that no client trusts. On the Splunk server, to `127.0.0.1`, set `splunk_microsoft_addons_validate_certs: false`. To any other address, give Splunk a certificate you trust and leave the check on.
 
-`splunk_microsoft_addons_wait` makes the role wait that many seconds for a Splunk that is still starting, which helps when the role runs straight after the server is built.
+`splunk_microsoft_addons_wait` makes the role wait that many seconds for a Splunk that is still starting, and for a key value store that reports `starting` when the Splunk Add-on for Microsoft Security has inputs to make. It helps when the role runs straight after the server is built.
 
 ## Signing in to Microsoft
 
@@ -284,7 +284,7 @@ All variables start with `splunk_microsoft_addons_`. Defaults are in [`defaults/
 | `splunk_microsoft_addons_token` | `""` | A Splunk authentication token. |
 | `splunk_microsoft_addons_validate_certs` | `true` | Check Splunk's TLS certificate. |
 | `splunk_microsoft_addons_timeout` | `60` | Seconds to wait for each HTTP response. |
-| `splunk_microsoft_addons_wait` | `0` | Seconds to wait for a Splunk that is still starting, before giving up. |
+| `splunk_microsoft_addons_wait` | `0` | Seconds to wait for a Splunk, and a key value store, that is still starting, before giving up. |
 
 ### Microsoft
 
@@ -392,7 +392,7 @@ splunk_microsoft_addons_event_hubs:
 
 | Symptom | What to check |
 |---|---|
-| `Splunk's key value store is failed, not ready` | The Splunk Add-on for Microsoft Security keeps its checkpoints there, and every one of its inputs stops with `KV Store initialization failed` without it. Read `mongod.log` in Splunk's log folder. On Linux 6.19 or later, the MongoDB 8.0 in Splunk 10 [does not start](https://jira.mongodb.org/browse/SERVER-121912): Splunk itself looks healthy, and searches. Run Splunk on an older kernel, such as Ubuntu 24.04's `linux-azure-lts-24.04` or `linux-generic` at 6.8. A container has its host's kernel. |
+| `Splunk's key value store is failed, not ready` (or `starting`, on a server just built: set `splunk_microsoft_addons_wait`) | The Splunk Add-on for Microsoft Security keeps its checkpoints there, and every one of its inputs stops with `KV Store initialization failed` without it. Read `mongod.log` in Splunk's log folder. On Linux 6.19 or later, the MongoDB 8.0 in Splunk 10 [does not start](https://jira.mongodb.org/browse/SERVER-121912): Splunk itself looks healthy, and searches. Run Splunk on an older kernel, such as Ubuntu 24.04's `linux-azure-lts-24.04` or `linux-generic` at 6.8. A container has its host's kernel. |
 | `Splunk at ... refused the sign-in` | The password or token is wrong or has expired, or the user is locked out. |
 | `... failed: [SSL: CERTIFICATE_VERIFY_FAILED]` | Splunk is using the certificate it ships with. On the Splunk server, to `127.0.0.1`, set `splunk_microsoft_addons_validate_certs: false`. Elsewhere, give Splunk a certificate you trust. |
 | `... failed: [Errno 111] Connection refused`, or a timeout | Splunk is not running, its management port is not 8089, or a firewall is in the way. For a Splunk that is still starting, set `splunk_microsoft_addons_wait`. |
@@ -484,8 +484,8 @@ The `default` scenario runs on the control node:
 |---|---|
 | converge | Signs in with a password. Makes both accounts from a certificate file, an incidents input, a Defender event hub input, and two event hub inputs, one of them disabled and with a setting passed through. |
 | idempotence | A second run changes nothing. |
-| side_effect | Check mode plans a change and makes none. A run that finds everything right only reads, and leaves a stopped input stopped. A renewed certificate reaches both accounts once, and the run after it changes nothing. A password read from a file signs in. A token signs in, and two answers of 503 are sat out. An input is stopped and another removed. A client secret, another account name and the government cloud make a second account. Sixteen refusals each stop with the expected message, among them a wrong password, a certificate and a secret together, a missing certificate file, a setting the add-on does not know, a key value store that is down, and an add-on that is too old, disabled or not installed. None of them leaves anything behind. |
-| verify | Every account and input is exactly as expected, the accounts hold the renewed certificate, a fingerprint is kept for each account and for nothing else, and the counters match: one refused sign-in and two answers of 503. |
+| side_effect | Check mode plans a change and makes none. A run that finds everything right only reads, and leaves a stopped input stopped. A renewed certificate reaches both accounts once, and the run after it changes nothing. A password read from a file signs in. A token signs in, and two answers of 503 and a key value store that is still starting are sat out. An input is stopped and another removed. A client secret, another account name and the government cloud make a second account. Sixteen refusals each stop with the expected message, among them a wrong password, a certificate and a secret together, a missing certificate file, a setting the add-on does not know, a key value store that is down, and an add-on that is too old, disabled or not installed. None of them leaves anything behind. |
+| verify | Every account and input is exactly as expected, the accounts hold the renewed certificate, a fingerprint is kept for each account and for nothing else, and the counters match: one refused sign-in, two answers of 503 and one look at a store that was starting. |
 | destroy | Stops the mock. It also runs first, to clear a mock left by a failed run. |
 
 ## Releasing

@@ -15,7 +15,7 @@ Notable changes to this role. The format follows [Keep a Changelog](https://keep
 - A certificate's private key read from a file on the host the role runs on, so it need never reach the control node.
 - A renewed certificate or secret noticed through a fingerprint kept in the add-on's part of Splunk's credential store, and sent once. `splunk_microsoft_addons_update_secrets: always` sends it on every run.
 - Checks before anything changes: Splunk's sign-in, each add-on installed and enabled, the Security add-on at 5.1.0 or later for a certificate, and Splunk's key value store ready when the Security add-on has inputs.
-- Sign-in to Splunk with a password, a password read from a file on the host the role runs on, or an authentication token. Retries for 502, 503 and 504 and for a connection that fails, and `splunk_microsoft_addons_wait` for a Splunk that is still starting.
+- Sign-in to Splunk with a password, a password read from a file on the host the role runs on, or an authentication token. Retries for 502, 503 and 504 and for a connection that fails, and `splunk_microsoft_addons_wait` for a Splunk, and a key value store, that is still starting.
 - Check mode and diff mode. A diff never shows a secret, and shows twelve characters of a fingerprint.
 - The `splunk_microsoft_addons_results` and `splunk_microsoft_addons_versions` facts, and a one-line summary per account and input.
 - An example playbook, with example requirements and vault files.

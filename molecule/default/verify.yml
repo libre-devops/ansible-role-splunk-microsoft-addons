@@ -122,7 +122,9 @@
         that:
           # The wrong password, and nothing else.
           - __stats.json.refused_sign_ins == 1
-          # The two answers of 503 the role was asked to sit out.
+          # The two answers of 503 the role was asked to sit out, and the one look at a key
+          # value store that was still starting.
           - __stats.json.unavailable == 2
+          - __stats.json.starting == 1
         fail_msg: "{{ __stats.json | to_json }}"
         quiet: true

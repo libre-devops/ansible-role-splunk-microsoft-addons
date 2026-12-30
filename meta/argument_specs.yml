@@ -47,7 +47,7 @@ argument_specs:
         type: int
         default: 60
       splunk_microsoft_addons_wait:
-        description: Seconds to wait for a Splunk that is still starting, before giving up.
+        description: Seconds to wait for a Splunk, and a key value store, that is still starting, before giving up.
         type: int
         default: 0
       splunk_microsoft_addons_tenant_id:
