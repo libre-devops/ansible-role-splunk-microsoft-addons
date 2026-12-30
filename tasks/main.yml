@@ -1,0 +1,198 @@
+---
+# Runs wherever Splunk's management port can be reached from: on the Splunk server itself, with
+# the default address, or on the control node (hosts: localhost, or delegate_to: localhost)
+# with splunk_microsoft_addons_url. Everything happens through Splunk's REST interface, so
+# nothing is installed and Splunk is not restarted.
+
+- name: Check how to sign in to Splunk
+  ansible.builtin.assert:
+    that: >-
+      (splunk_microsoft_addons_token | length > 0)
+      != (splunk_microsoft_addons_password | length > 0)
+    fail_msg: Set splunk_microsoft_addons_password or splunk_microsoft_addons_token, and not both.
+    quiet: true
+
+- name: Check each event hub input says where its hub is
+  ansible.builtin.assert:
+    that:
+      - item.namespace | default('') | length > 0
+      - item.event_hub | default('') | length > 0
+    fail_msg: >-
+      The event hub input {{ item.name }} needs namespace (the namespace's host name, such as
+      example.servicebus.windows.net) and event_hub.
+    quiet: true
+  loop: >-
+    {{ (splunk_microsoft_addons_defender_event_hubs + splunk_microsoft_addons_event_hubs)
+       | rejectattr('state', 'defined') | list
+       + (splunk_microsoft_addons_defender_event_hubs + splunk_microsoft_addons_event_hubs)
+       | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list }}
+  loop_control:
+    label: "{{ item.name }}"
+
+# An add-on gets its account when it has an input to run. An add-on whose inputs are all being
+# removed keeps the account it has: other inputs, made by hand, may use it.
+- name: Work out which add-ons have something to run
+  ansible.builtin.set_fact:
+    __splunk_microsoft_addons_security_wanted: >-
+      {{ (splunk_microsoft_addons_incidents + splunk_microsoft_addons_defender_event_hubs)
+         | rejectattr('state', 'defined') | list | length > 0
+         or (splunk_microsoft_addons_incidents + splunk_microsoft_addons_defender_event_hubs)
+         | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list | length > 0 }}
+    __splunk_microsoft_addons_cloud_wanted: >-
+      {{ splunk_microsoft_addons_event_hubs | rejectattr('state', 'defined') | list | length > 0
+         or splunk_microsoft_addons_event_hubs
+         | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list | length > 0 }}
+
+- name: Check there is something to do
+  ansible.builtin.assert:
+    that: >-
+      (splunk_microsoft_addons_incidents + splunk_microsoft_addons_defender_event_hubs
+       + splunk_microsoft_addons_event_hubs) | length > 0
+    fail_msg: >-
+      Give at least one input in splunk_microsoft_addons_incidents,
+      splunk_microsoft_addons_defender_event_hubs or splunk_microsoft_addons_event_hubs.
+    quiet: true
+
+- name: Check how the add-ons sign in to Microsoft
+  ansible.builtin.assert:
+    that:
+      - splunk_microsoft_addons_tenant_id | length > 0
+      - splunk_microsoft_addons_client_id | length > 0
+      - >-
+        (splunk_microsoft_addons_certificate_file | length > 0)
+        != (splunk_microsoft_addons_client_secret | length > 0)
+      - >-
+        splunk_microsoft_addons_certificate_password | length == 0
+        or splunk_microsoft_addons_certificate_file | length > 0
+    fail_msg: >-
+      Set splunk_microsoft_addons_tenant_id, splunk_microsoft_addons_client_id, and either
+      splunk_microsoft_addons_certificate_file or splunk_microsoft_addons_client_secret, not
+      both. splunk_microsoft_addons_certificate_password goes with the file.
+    quiet: true
+  when: __splunk_microsoft_addons_security_wanted or __splunk_microsoft_addons_cloud_wanted
+
+# The accounts first, since an input names its account. The list can hold the client secret,
+# so the task's output is hidden. What the module reports afterwards holds no secret.
+- name: Work out the accounts and inputs
+  ansible.builtin.set_fact:
+    __splunk_microsoft_addons_objects: >-
+      {%- set made = namespace(objects=[]) -%}
+      {%- set account = splunk_microsoft_addons_account -%}
+      {%- set certificate = splunk_microsoft_addons_certificate_file | length > 0 -%}
+      {%- set sign_in = {'tenant_id': splunk_microsoft_addons_tenant_id,
+                         'auth_type': 'client_certificate' if certificate else 'client_secret'} -%}
+      {%- set files = {'certificate_private_key': splunk_microsoft_addons_certificate_file} if certificate else {} -%}
+      {%- set unlock = {'certificate_password': splunk_microsoft_addons_certificate_password}
+            if splunk_microsoft_addons_certificate_password | length > 0 else {} -%}
+      {%- if __splunk_microsoft_addons_security_wanted -%}
+      {%- set made.objects = made.objects + [{
+            'app': __splunk_microsoft_addons_security_app,
+            'endpoint': __splunk_microsoft_addons_security_account,
+            'name': account,
+            'settings': sign_in | combine({'username': splunk_microsoft_addons_client_id}),
+            'secrets': unlock if certificate else {'password': splunk_microsoft_addons_client_secret},
+            'secret_files': files}] -%}
+      {%- endif -%}
+      {%- if __splunk_microsoft_addons_cloud_wanted -%}
+      {%- set made.objects = made.objects + [{
+            'app': __splunk_microsoft_addons_cloud_app,
+            'endpoint': __splunk_microsoft_addons_cloud_account,
+            'name': account,
+            'settings': sign_in | combine({
+              'client_id': splunk_microsoft_addons_client_id,
+              'account_class_type': __splunk_microsoft_addons_cloud_classes[splunk_microsoft_addons_cloud]}),
+            'secrets': unlock if certificate else {'client_secret': splunk_microsoft_addons_client_secret},
+            'secret_files': files}] -%}
+      {%- endif -%}
+      {%- for item in splunk_microsoft_addons_incidents -%}
+      {%- set made.objects = made.objects + [{
+            'app': __splunk_microsoft_addons_security_app,
+            'endpoint': __splunk_microsoft_addons_security_incidents,
+            'name': item.name,
+            'state': item.state | default('present'),
+            'settings': {} if item.state | default('present') == 'absent' else {
+              'azure_app_account': account,
+              'environment': item.environment | default('commercial-graph-api'),
+              'interval': item.interval | default(300),
+              'index': item.index | default('main')}
+              | combine({'start_date': item.start_date} if item.start_date is defined else {})
+              | combine(item.settings | default({}))}
+            | combine({'enabled': item.enabled} if item.enabled is defined else {})] -%}
+      {%- endfor -%}
+      {%- for item in splunk_microsoft_addons_defender_event_hubs -%}
+      {%- set made.objects = made.objects + [{
+            'app': __splunk_microsoft_addons_security_app,
+            'endpoint': __splunk_microsoft_addons_security_event_hub,
+            'name': item.name,
+            'state': item.state | default('present'),
+            'settings': {} if item.state | default('present') == 'absent' else {
+              'azure_app_account': account,
+              'event_hub_namespace': item.namespace,
+              'event_hub_name': item.event_hub,
+              'consumer_group': item.consumer_group | default('$Default'),
+              'index': item.index | default('main')}
+              | combine({'streaming_event_types': item.event_types | join(',')} if item.event_types is defined else {})
+              | combine(item.settings | default({}))}
+            | combine({'enabled': item.enabled} if item.enabled is defined else {})] -%}
+      {%- endfor -%}
+      {%- for item in splunk_microsoft_addons_event_hubs -%}
+      {%- set made.objects = made.objects + [{
+            'app': __splunk_microsoft_addons_cloud_app,
+            'endpoint': __splunk_microsoft_addons_cloud_event_hub,
+            'name': item.name,
+            'state': item.state | default('present'),
+            'settings': {} if item.state | default('present') == 'absent' else {
+              'account': account,
+              'event_hub_namespace': item.namespace,
+              'event_hub_name': item.event_hub,
+              'consumer_group': item.consumer_group | default('$Default'),
+              'index': item.index | default('main'),
+              'sourcetype': item.sourcetype | default('mscs:azure:eventhub'),
+              'interval': item.interval | default(3600)}
+              | combine(item.settings | default({}))}
+            | combine({'enabled': item.enabled} if item.enabled is defined else {})] -%}
+      {%- endfor -%}
+      {{ made.objects | to_json }}
+  no_log: true
+
+# The Splunk Add-on for Microsoft Security keeps its checkpoints in the key value store, and
+# collects nothing without it, so its inputs are not made on a Splunk whose store is down.
+- name: Make the accounts and inputs match
+  splunk_addon_objects:
+    url: "{{ splunk_microsoft_addons_url }}"
+    username: "{{ splunk_microsoft_addons_username }}"
+    password: "{{ splunk_microsoft_addons_password | default(omit, true) }}"
+    token: "{{ splunk_microsoft_addons_token | default(omit, true) }}"
+    objects: "{{ __splunk_microsoft_addons_objects | from_json }}"
+    update_secrets: "{{ splunk_microsoft_addons_update_secrets }}"
+    minimum_versions: >-
+      {{ splunk_microsoft_addons_certificate_versions
+         if splunk_microsoft_addons_certificate_file | length > 0 else {} }}
+    kvstore: "{{ 'ready' if __splunk_microsoft_addons_security_wanted else 'ignore' }}"
+    wait: "{{ splunk_microsoft_addons_wait }}"
+    timeout: "{{ splunk_microsoft_addons_timeout }}"
+    validate_certs: "{{ splunk_microsoft_addons_validate_certs }}"
+  register: __splunk_microsoft_addons_result
+
+- name: Keep the results as a fact
+  ansible.builtin.set_fact:
+    splunk_microsoft_addons_results: "{{ __splunk_microsoft_addons_result.results }}"
+    splunk_microsoft_addons_versions: >-
+      {{ __splunk_microsoft_addons_result.apps
+         | combine({'splunk': __splunk_microsoft_addons_result.splunk_version}) }}
+
+- name: Summarise
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.name }} in {{ item.endpoint }}:
+      {{ ('would be ' if ansible_check_mode else '')
+         ~ ('removed' if item.removed
+            else 'made' if item.created
+            else 'changed' if item.changed
+            else 'already right') }}{{
+         (' (' ~ (item.updated | join(', ')) ~ ')') if item.updated else '' }}{{
+         ', secrets sent' if item.secrets_updated and not item.created and not ansible_check_mode else '' }}{{
+         ', disabled' if item.enabled is sameas false else '' }}
+  loop: "{{ splunk_microsoft_addons_results }}"
+  loop_control:
+    label: "{{ item.app }}/{{ item.name }}"

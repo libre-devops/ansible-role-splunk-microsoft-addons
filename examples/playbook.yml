@@ -1,0 +1,39 @@
+---
+# Example used by `just live`. It runs on the Splunk server, where the certificate file is, and
+# takes its values from an encrypted vars file (see vault.example.yml):
+#
+#   just live -i splunk01.example.internal, -e @vault.yml --ask-vault-pass
+#   just live -i splunk01.example.internal, -e @vault.yml --ask-vault-pass --check --diff
+#
+# The first makes the changes and the second only shows them. To run it from the control node
+# in place of the Splunk server, add `-i localhost, -c local` and set splunk_microsoft_addons_url.
+- name: Connect Splunk's Microsoft add-ons to Microsoft
+  hosts: all
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Check the values were given
+      ansible.builtin.assert:
+        that:
+          - splunk_microsoft_addons_tenant_id is defined
+          - splunk_microsoft_addons_client_id is defined
+          - splunk_microsoft_addons_password is defined or splunk_microsoft_addons_token is defined
+        fail_msg: >-
+          Pass a vars file with the sign-in values and the inputs:
+          ansible-playbook examples/playbook.yml -i splunk01.example.internal, -e @vault.yml.
+          examples/vault.example.yml shows what goes in it.
+        quiet: true
+
+  roles:
+    - role: libre_devops.splunk_microsoft_addons
+
+  post_tasks:
+    - name: Show what changed
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.name }} in {{ item.app }}:
+          {{ 'would be' if ansible_check_mode else '' }}
+          {{ 'made' if item.created else 'removed' if item.removed else 'changed' }}
+      loop: "{{ splunk_microsoft_addons_results | selectattr('changed') | list }}"
+      loop_control:
+        label: "{{ item.name }}"

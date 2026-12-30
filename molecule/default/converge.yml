@@ -1,0 +1,12 @@
+---
+- name: Set the add-ons up
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - vars.yml
+  vars:
+    splunk_microsoft_addons_incidents: "{{ incidents }}"
+    splunk_microsoft_addons_defender_event_hubs: "{{ defender_event_hubs }}"
+    splunk_microsoft_addons_event_hubs: "{{ event_hubs }}"
+  roles:
+    - role: libre_devops.splunk_microsoft_addons

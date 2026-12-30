@@ -1,0 +1,202 @@
+---
+argument_specs:
+  main:
+    short_description: Set up the account and inputs of Splunk's Microsoft add-ons
+    description:
+      - Makes the account and the inputs of the Splunk Add-on for Microsoft Security and the
+        Splunk Add-on for Microsoft Cloud Services match the lists you give, through the
+        add-ons' own REST handlers on Splunk's management port. Running it again changes
+        nothing.
+      - An add-on gets its account when it has an input to run. A certificate is read on the
+        host the role runs on and never leaves it, and a renewed one is noticed by its
+        fingerprint.
+      - Supports check mode and diff mode.
+    author:
+      - Craig Thacker
+    options:
+      splunk_microsoft_addons_url:
+        description: Splunk's management address, as the host the role runs on reaches it.
+        type: str
+        default: https://127.0.0.1:8089
+      splunk_microsoft_addons_username:
+        description: The Splunk user to sign in as, with splunk_microsoft_addons_password.
+        type: str
+        default: admin
+      splunk_microsoft_addons_password:
+        description: The user's password. Give this or splunk_microsoft_addons_token.
+        type: str
+        default: ""
+        no_log: true
+      splunk_microsoft_addons_token:
+        description: A Splunk authentication token. Give this or splunk_microsoft_addons_password.
+        type: str
+        default: ""
+        no_log: true
+      splunk_microsoft_addons_validate_certs:
+        description: Check Splunk's TLS certificate.
+        type: bool
+        default: true
+      splunk_microsoft_addons_timeout:
+        description: Seconds to wait for each HTTP response.
+        type: int
+        default: 60
+      splunk_microsoft_addons_wait:
+        description: Seconds to wait for a Splunk that is still starting, before giving up.
+        type: int
+        default: 0
+      splunk_microsoft_addons_tenant_id:
+        description: The Microsoft Entra tenant of the app registration the add-ons sign in as.
+        type: str
+        default: ""
+      splunk_microsoft_addons_client_id:
+        description: The app registration's application (client) ID.
+        type: str
+        default: ""
+      splunk_microsoft_addons_certificate_file:
+        description:
+          - A PEM file holding the certificate and its private key, on the host the role runs
+            on. It is read there and never leaves it. Give this or
+            splunk_microsoft_addons_client_secret.
+        type: str
+        default: ""
+      splunk_microsoft_addons_certificate_password:
+        description: The private key's password, when it has one.
+        type: str
+        default: ""
+        no_log: true
+      splunk_microsoft_addons_client_secret:
+        description: The app registration's client secret, instead of a certificate.
+        type: str
+        default: ""
+        no_log: true
+      splunk_microsoft_addons_update_secrets:
+        description:
+          - on_change sends the certificate or secret when an account is made, and afterwards
+            when its fingerprint differs from the one kept. always sends it on every run.
+        type: str
+        choices: [on_change, always]
+        default: on_change
+      splunk_microsoft_addons_certificate_versions:
+        description: The lowest version of each add-on to accept with a certificate, by the add-on's folder name.
+        type: dict
+        default:
+          Splunk_TA_MS_Security: 5.1.0
+      splunk_microsoft_addons_account:
+        description: The name the account has in each add-on.
+        type: str
+        default: microsoft
+      splunk_microsoft_addons_cloud:
+        description: Which of Microsoft's clouds the Cloud Services add-on's account is in.
+        type: str
+        choices: [public, government]
+        default: public
+      splunk_microsoft_addons_incidents:
+        description: Defender XDR incidents inputs of the Splunk Add-on for Microsoft Security.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: The input's name.
+            type: str
+            required: true
+          index:
+            description: The index the incidents go to. The default is main.
+            type: str
+          interval:
+            description: Seconds between collections. The default is 300.
+            type: int
+          environment:
+            description: Which API and cloud to read. The default is commercial-graph-api, Microsoft Graph.
+            type: str
+            choices: [commercial, gcc, gcc-high, commercial-graph-api, gcc-high-graph-api]
+          start_date:
+            description: Where to start, as 2026-12-01T00:00:00Z. Left out, the add-on starts 30 days back.
+            type: str
+          enabled:
+            description: Whether the input runs. Left out, a new input runs and an existing one is left as it is.
+            type: bool
+          state:
+            description: Whether the input is there.
+            type: str
+            choices: [present, absent]
+            default: present
+          settings:
+            description: Any other setting of the input, by the add-on's own name for it.
+            type: dict
+      splunk_microsoft_addons_defender_event_hubs:
+        description: Microsoft Defender event hub inputs of the Splunk Add-on for Microsoft Security.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: The input's name.
+            type: str
+            required: true
+          namespace:
+            description: The namespace's host name, such as example.servicebus.windows.net.
+            type: str
+          event_hub:
+            description: The event hub's name.
+            type: str
+          consumer_group:
+            description: The consumer group. The default is $Default.
+            type: str
+          index:
+            description: The index the events go to. The default is main.
+            type: str
+          event_types:
+            description: The streaming event types to take. Left out, the add-on takes every type.
+            type: list
+            elements: str
+          enabled:
+            description: Whether the input runs. Left out, a new input runs and an existing one is left as it is.
+            type: bool
+          state:
+            description: Whether the input is there.
+            type: str
+            choices: [present, absent]
+            default: present
+          settings:
+            description: Any other setting of the input, by the add-on's own name for it.
+            type: dict
+      splunk_microsoft_addons_event_hubs:
+        description: Azure Event Hub inputs of the Splunk Add-on for Microsoft Cloud Services.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: The input's name.
+            type: str
+            required: true
+          namespace:
+            description: The namespace's host name, such as example.servicebus.windows.net.
+            type: str
+          event_hub:
+            description: The event hub's name.
+            type: str
+          consumer_group:
+            description: The consumer group. The default is $Default.
+            type: str
+          index:
+            description: The index the events go to. The default is main.
+            type: str
+          sourcetype:
+            description: The sourcetype the events get. The default is mscs:azure:eventhub.
+            type: str
+          interval:
+            description: Seconds after which Splunk starts the input again if it has stopped. The default is 3600.
+            type: int
+          enabled:
+            description: Whether the input runs. Left out, a new input runs and an existing one is left as it is.
+            type: bool
+          state:
+            description: Whether the input is there.
+            type: str
+            choices: [present, absent]
+            default: present
+          settings:
+            description: Any other setting of the input, by the add-on's own name for it.
+            type: dict

@@ -1,0 +1,60 @@
+---
+# Every variable is described in README.md and validated by meta/argument_specs.yml.
+
+# Splunk's management port, as the host the role runs on reaches it, and how to sign in to
+# it: a user's password, or an authentication token.
+splunk_microsoft_addons_url: https://127.0.0.1:8089
+splunk_microsoft_addons_username: admin
+splunk_microsoft_addons_password: ""
+splunk_microsoft_addons_token: ""
+splunk_microsoft_addons_validate_certs: true
+splunk_microsoft_addons_timeout: 60
+# Seconds to wait for a Splunk that is still starting.
+splunk_microsoft_addons_wait: 0
+
+# The app registration both add-ons sign in to Microsoft as, with a certificate or a client
+# secret. The certificate is a PEM file that holds the certificate and its private key, on
+# the host the role runs on. It is read there and never leaves it.
+splunk_microsoft_addons_tenant_id: ""
+splunk_microsoft_addons_client_id: ""
+splunk_microsoft_addons_certificate_file: ""
+splunk_microsoft_addons_certificate_password: ""
+splunk_microsoft_addons_client_secret: ""
+splunk_microsoft_addons_update_secrets: on_change
+# The lowest version of each add-on to accept with a certificate, by the add-on's folder name.
+splunk_microsoft_addons_certificate_versions:
+  Splunk_TA_MS_Security: 5.1.0
+# The name the account has in each add-on, and which of Microsoft's clouds it is in.
+splunk_microsoft_addons_account: microsoft
+splunk_microsoft_addons_cloud: public
+
+# Splunk Add-on for Microsoft Security: Defender XDR incidents, from Microsoft Graph.
+#   - name: incidents
+#     index: main                         # the default
+#     interval: 300                       # seconds, the default
+#     environment: commercial-graph-api   # the default
+#     start_date: "2026-12-01T00:00:00Z"  # left out, the add-on starts 30 days back
+#     enabled: true                       # left out, a new input runs and an old one is left alone
+#     state: present                      # or absent
+#     settings: {}                        # any other setting, by the add-on's own name for it
+splunk_microsoft_addons_incidents: []
+
+# Splunk Add-on for Microsoft Security: Defender's streaming events, from an event hub.
+#   - name: defender
+#     namespace: example.servicebus.windows.net
+#     event_hub: evh-defender
+#     consumer_group: $Default            # the default
+#     index: main
+#     event_types: [AlertInfo]            # left out, the add-on takes every type
+splunk_microsoft_addons_defender_event_hubs: []
+
+# Splunk Add-on for Microsoft Cloud Services: anything else in an event hub, such as the
+# tables Microsoft Sentinel exports.
+#   - name: sentinel
+#     namespace: example.servicebus.windows.net
+#     event_hub: evh-sentinel
+#     consumer_group: $Default
+#     index: main
+#     sourcetype: mscs:azure:eventhub     # the default
+#     interval: 3600                      # seconds, the default
+splunk_microsoft_addons_event_hubs: []

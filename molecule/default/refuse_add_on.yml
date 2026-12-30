@@ -1,0 +1,18 @@
+---
+# Changes one thing about the mock's add-ons, checks the role refuses, and puts it back.
+- name: "Start the key value store and change the add-on: {{ case.name }}"
+  ansible.builtin.uri:
+    url: "{{ mock_url }}/mock/set"
+    method: POST
+    body_format: json
+    body: "{{ case.set | combine({'kvstore': kvstore}) }}"
+
+- name: "Expect a refusal: {{ case.name }}"
+  ansible.builtin.include_tasks: expect_failure.yml
+
+- name: "Put the add-on back: {{ case.name }}"
+  ansible.builtin.uri:
+    url: "{{ mock_url }}/mock/set"
+    method: POST
+    body_format: json
+    body: "{{ case.restore }}"

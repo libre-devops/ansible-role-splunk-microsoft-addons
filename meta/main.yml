@@ -1,0 +1,34 @@
+---
+galaxy_info:
+  namespace: libre_devops
+  role_name: splunk_microsoft_addons
+  author: Craig Thacker
+  company: Libre DevOps
+  description: >-
+    Set up Splunk's Microsoft add-ons with no visit to Splunk Web: the account and the inputs
+    of the Splunk Add-on for Microsoft Security and the Splunk Add-on for Microsoft Cloud
+    Services, through their REST handlers: idempotent, with check mode and diff
+  license: MIT
+  min_ansible_version: "2.16"
+  issue_tracker_url: https://github.com/libre-devops/ansible-role-splunk-microsoft-addons/issues
+  platforms:
+    - name: EL
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - splunk
+    - siem
+    - microsoft
+    - defender
+    - sentinel
+    - azure
+    - eventhubs
+    - security
+
+dependencies: []

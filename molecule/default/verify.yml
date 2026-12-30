@@ -1,0 +1,128 @@
+---
+- name: Verify
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - vars.yml
+  vars:
+    renewed: "second made-up certificate and key\n"
+    # What the module keeps for a secret: a SHA-256 of its settings as sorted JSON.
+    mark: "sha256:{{ {'certificate_private_key': renewed} | to_json(sort_keys=true) | hash('sha256') }}"
+  tasks:
+    - name: Read the mock's objects
+      ansible.builtin.uri:
+        url: "{{ mock_url }}/mock/state"
+      register: __state
+
+    - name: Read the mock's counters
+      ansible.builtin.uri:
+        url: "{{ mock_url }}/mock/stats"
+      register: __stats
+
+    - name: Pick out the add-ons
+      ansible.builtin.set_fact:
+        __security: "{{ __state.json.objects[security] }}"
+        __cloud: "{{ __state.json.objects[cloud] }}"
+
+    - name: Check the Security add-on's account signs in with the renewed certificate
+      ansible.builtin.assert:
+        that:
+          - __security.Splunk_TA_MS_Security_account | list == ['microsoft']
+          - >-
+            __security.Splunk_TA_MS_Security_account.microsoft == {
+            'username': splunk_microsoft_addons_client_id,
+            'tenant_id': splunk_microsoft_addons_tenant_id,
+            'auth_type': 'client_certificate',
+            'certificate_private_key': renewed,
+            'disabled': false}
+        fail_msg: "{{ __security.Splunk_TA_MS_Security_account | to_json }}"
+        quiet: true
+
+    - name: Check its inputs, with the interval check mode left alone
+      ansible.builtin.assert:
+        that:
+          - >-
+            __security.Splunk_TA_MS_Security_microsoft_365_defender_endpoint_incidents == {'incidents': {
+            'azure_app_account': 'microsoft',
+            'environment': 'commercial-graph-api',
+            'interval': '60',
+            'index': 'main',
+            'start_date': '2026-12-01T00:00:00Z',
+            'disabled': false}}
+          - >-
+            __security.Splunk_TA_MS_Security_microsoft_defender_event_hub == {'defender': {
+            'azure_app_account': 'microsoft',
+            'event_hub_namespace': hub_namespace,
+            'event_hub_name': 'evh-defender',
+            'consumer_group': 'cgrp-splunk',
+            'index': 'main',
+            'disabled': false}}
+        fail_msg: "{{ __security | to_json }}"
+        quiet: true
+
+    - name: Check the Cloud Services add-on's two accounts, one by certificate and one by secret
+      ansible.builtin.assert:
+        that:
+          - __cloud.splunk_ta_mscs_azureaccount | list | sort == ['microsoft', 'with_secret']
+          - >-
+            __cloud.splunk_ta_mscs_azureaccount.microsoft == {
+            'client_id': splunk_microsoft_addons_client_id,
+            'tenant_id': splunk_microsoft_addons_tenant_id,
+            'auth_type': 'client_certificate',
+            'account_class_type': '1',
+            'certificate_private_key': renewed,
+            'disabled': false}
+          - >-
+            __cloud.splunk_ta_mscs_azureaccount.with_secret == {
+            'client_id': splunk_microsoft_addons_client_id,
+            'tenant_id': splunk_microsoft_addons_tenant_id,
+            'auth_type': 'client_secret',
+            'account_class_type': '2',
+            'client_secret': 'molecule-client-secret',
+            'disabled': false}
+        fail_msg: "{{ __cloud.splunk_ta_mscs_azureaccount | to_json }}"
+        quiet: true
+
+    - name: Check its inputs, one stopped, one removed and one on the other account
+      ansible.builtin.assert:
+        that:
+          - __cloud.splunk_ta_mscs_mscs_azure_event_hub | list | sort == ['by_secret', 'sentinel']
+          - >-
+            __cloud.splunk_ta_mscs_mscs_azure_event_hub.sentinel == {
+            'account': 'microsoft',
+            'event_hub_namespace': hub_namespace,
+            'event_hub_name': 'evh-sentinel',
+            'consumer_group': 'cgrp-splunk',
+            'index': 'main',
+            'sourcetype': 'mscs:azure:eventhub',
+            'interval': '3600',
+            'disabled': true}
+          - __cloud.splunk_ta_mscs_mscs_azure_event_hub.by_secret.account == 'with_secret'
+          - __cloud.splunk_ta_mscs_mscs_azure_event_hub.by_secret.consumer_group == '$Default'
+          - __cloud.splunk_ta_mscs_mscs_azure_event_hub.by_secret.disabled is sameas false
+        fail_msg: "{{ __cloud.splunk_ta_mscs_mscs_azure_event_hub | to_json }}"
+        quiet: true
+
+    - name: Check a fingerprint is kept for each account, and for nothing else
+      ansible.builtin.assert:
+        that:
+          - >-
+            __state.json.credentials[security] == {
+            'ansible_splunk_addon_objects:Splunk_TA_MS_Security_account.microsoft:': mark}
+          - __state.json.credentials[cloud] | list | sort == [
+              'ansible_splunk_addon_objects:splunk_ta_mscs_azureaccount.microsoft:',
+              'ansible_splunk_addon_objects:splunk_ta_mscs_azureaccount.with_secret:']
+          - __state.json.credentials[cloud]['ansible_splunk_addon_objects:splunk_ta_mscs_azureaccount.microsoft:'] == mark
+          - "'molecule-client-secret' not in (__state.json.credentials | to_json)"
+        fail_msg: "{{ __state.json.credentials | to_json }}"
+        quiet: true
+
+    - name: Check the counters
+      ansible.builtin.assert:
+        that:
+          # The wrong password, and nothing else.
+          - __stats.json.refused_sign_ins == 1
+          # The two answers of 503 the role was asked to sit out.
+          - __stats.json.unavailable == 2
+        fail_msg: "{{ __stats.json | to_json }}"
+        quiet: true

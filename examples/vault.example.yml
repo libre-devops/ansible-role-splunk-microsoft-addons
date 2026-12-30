@@ -1,0 +1,39 @@
+---
+# Values for examples/playbook.yml. Copy this file to vault.yml (which .gitignore keeps out of
+# git), fill in your own values, and encrypt it:
+#   ansible-vault encrypt vault.yml
+# Every value here is made up.
+
+# Splunk, as the host the role runs on reaches it. On the Splunk server that is 127.0.0.1, and
+# the certificate Splunk ships with is not one to check.
+splunk_microsoft_addons_password: replace-with-the-splunk-admin-password
+splunk_microsoft_addons_validate_certs: false
+
+# The app registration both add-ons sign in to Microsoft with.
+splunk_microsoft_addons_tenant_id: 11111111-1111-4111-8111-111111111111
+splunk_microsoft_addons_client_id: 22222222-2222-4222-8222-222222222222
+
+# A PEM file on the Splunk server holding the certificate and its private key.
+splunk_microsoft_addons_certificate_file: /opt/splunk/etc/auth/microsoft.pem
+# Or a client secret in its place:
+# splunk_microsoft_addons_client_secret: replace-with-your-client-secret
+
+# Defender XDR incidents, from Microsoft Graph.
+splunk_microsoft_addons_incidents:
+  - name: incidents
+    index: main
+    interval: 300
+
+# Defender's streaming events, from an event hub.
+splunk_microsoft_addons_defender_event_hubs:
+  - name: defender
+    namespace: evhns-example.servicebus.windows.net
+    event_hub: evh-defender
+    consumer_group: cgrp-splunk
+
+# The tables Microsoft Sentinel exports, from another event hub.
+splunk_microsoft_addons_event_hubs:
+  - name: sentinel
+    namespace: evhns-example.servicebus.windows.net
+    event_hub: evh-sentinel
+    consumer_group: cgrp-splunk

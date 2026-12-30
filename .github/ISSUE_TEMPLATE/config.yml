@@ -1,0 +1,9 @@
+---
+blank_issues_enabled: false
+contact_links:
+  - name: Splunk Add-on for Microsoft Security
+    url: https://splunkbase.splunk.com/app/6207
+    about: Questions about the add-on itself, rather than this role.
+  - name: Splunk Add-on for Microsoft Cloud Services
+    url: https://splunkbase.splunk.com/app/3110
+    about: Questions about the add-on itself, rather than this role.

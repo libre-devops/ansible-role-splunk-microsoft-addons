@@ -1,0 +1,14 @@
+---
+# The add-ons' folder names and the REST handlers their restmap.conf files name.
+__splunk_microsoft_addons_security_app: Splunk_TA_MS_Security
+__splunk_microsoft_addons_security_account: Splunk_TA_MS_Security_account
+__splunk_microsoft_addons_security_incidents: Splunk_TA_MS_Security_microsoft_365_defender_endpoint_incidents
+__splunk_microsoft_addons_security_event_hub: Splunk_TA_MS_Security_microsoft_defender_event_hub
+__splunk_microsoft_addons_cloud_app: Splunk_TA_microsoft-cloudservices
+__splunk_microsoft_addons_cloud_account: splunk_ta_mscs_azureaccount
+__splunk_microsoft_addons_cloud_event_hub: splunk_ta_mscs_mscs_azure_event_hub
+
+# The Cloud Services add-on's account_class_type.
+__splunk_microsoft_addons_cloud_classes:
+  public: 1
+  government: 2

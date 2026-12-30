@@ -1,0 +1,35 @@
+---
+# Shared by the scenario's playbooks. All values are made up for the mock.
+mock_port: 18089
+mock_url: "http://127.0.0.1:{{ mock_port }}"
+bundle: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/microsoft.pem"
+hub_namespace: evhns-molecule.servicebus.windows.net
+security: Splunk_TA_MS_Security
+cloud: Splunk_TA_microsoft-cloudservices
+splunk_microsoft_addons_url: "{{ mock_url }}"
+splunk_microsoft_addons_password: molecule-admin-password
+splunk_microsoft_addons_tenant_id: 11111111-1111-4111-8111-111111111111
+splunk_microsoft_addons_client_id: 22222222-2222-4222-8222-222222222222
+splunk_microsoft_addons_certificate_file: "{{ bundle }}"
+splunk_microsoft_addons_timeout: 10
+# What converge asks for. The later plays change one thing at a time from here.
+incidents:
+  - name: incidents
+    interval: 60
+    start_date: "2026-12-01T00:00:00Z"
+defender_event_hubs:
+  - name: defender
+    namespace: "{{ hub_namespace }}"
+    event_hub: evh-defender
+    consumer_group: cgrp-splunk
+event_hubs:
+  - name: sentinel
+    namespace: "{{ hub_namespace }}"
+    event_hub: evh-sentinel
+    consumer_group: cgrp-splunk
+  - name: paused
+    namespace: "{{ hub_namespace }}"
+    event_hub: evh-other
+    enabled: false
+    settings:
+      max_batch_size: 100
