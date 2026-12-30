@@ -20,6 +20,12 @@
       delay: 1
       until: __mock_stats.status == 200
 
+    - name: Write the mock's password to a file, as an editor would leave it
+      ansible.builtin.copy:
+        dest: "{{ password_file }}"
+        content: "molecule-admin-password\n"
+        mode: "0600"
+
     # Not a certificate and not a key: the mock keeps whatever text it is sent.
     - name: Write a made-up certificate file
       ansible.builtin.copy:

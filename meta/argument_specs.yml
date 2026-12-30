@@ -23,12 +23,18 @@ argument_specs:
         type: str
         default: admin
       splunk_microsoft_addons_password:
-        description: The user's password. Give this or splunk_microsoft_addons_token.
+        description: The user's password. Give this, the password file or the token.
         type: str
         default: ""
         no_log: true
+      splunk_microsoft_addons_password_file:
+        description: >-
+          A file on the host the role runs on that holds the user's password and nothing else.
+          Give this, the password or the token.
+        type: str
+        default: ""
       splunk_microsoft_addons_token:
-        description: A Splunk authentication token. Give this or splunk_microsoft_addons_password.
+        description: A Splunk authentication token. Give this, the password or the password file.
         type: str
         default: ""
         no_log: true

@@ -7,9 +7,11 @@
 - name: Check how to sign in to Splunk
   ansible.builtin.assert:
     that: >-
-      (splunk_microsoft_addons_token | length > 0)
-      != (splunk_microsoft_addons_password | length > 0)
-    fail_msg: Set splunk_microsoft_addons_password or splunk_microsoft_addons_token, and not both.
+      [splunk_microsoft_addons_password, splunk_microsoft_addons_password_file, splunk_microsoft_addons_token]
+      | select | list | length == 1
+    fail_msg: >-
+      Set one of splunk_microsoft_addons_password, splunk_microsoft_addons_password_file and
+      splunk_microsoft_addons_token, and only one.
     quiet: true
 
 - name: Check each event hub input says where its hub is
@@ -162,6 +164,7 @@
     url: "{{ splunk_microsoft_addons_url }}"
     username: "{{ splunk_microsoft_addons_username }}"
     password: "{{ splunk_microsoft_addons_password | default(omit, true) }}"
+    password_file: "{{ splunk_microsoft_addons_password_file | default(omit, true) }}"
     token: "{{ splunk_microsoft_addons_token | default(omit, true) }}"
     objects: "{{ __splunk_microsoft_addons_objects | from_json }}"
     update_secrets: "{{ splunk_microsoft_addons_update_secrets }}"

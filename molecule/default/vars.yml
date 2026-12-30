@@ -3,6 +3,7 @@
 mock_port: 18089
 mock_url: "http://127.0.0.1:{{ mock_port }}"
 bundle: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/microsoft.pem"
+password_file: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/splunk.password"
 hub_namespace: evhns-molecule.servicebus.windows.net
 security: Splunk_TA_MS_Security
 cloud: Splunk_TA_microsoft-cloudservices

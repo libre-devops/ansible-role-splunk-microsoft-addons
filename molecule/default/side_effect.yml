@@ -111,6 +111,27 @@
           - splunk_microsoft_addons_results | selectattr('changed') | list | length == 0
         quiet: true
 
+- name: A password is read from a file on the host
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - vars.yml
+  tasks:
+    - name: Run the role with the password in a file
+      ansible.builtin.include_role:
+        name: libre_devops.splunk_microsoft_addons
+      vars:
+        splunk_microsoft_addons_password: ""
+        splunk_microsoft_addons_password_file: "{{ password_file }}"
+        splunk_microsoft_addons_incidents: "{{ incidents }}"
+
+    - name: Check it signed in and changed nothing
+      ansible.builtin.assert:
+        that:
+          - splunk_microsoft_addons_results | length == 2
+          - splunk_microsoft_addons_results | selectattr('changed') | list | length == 0
+        quiet: true
+
 - name: A token signs in, and a Splunk that is reloading is asked again
   hosts: localhost
   gather_facts: false
@@ -217,7 +238,16 @@
         - name: no sign-in to Splunk
           password: ""
           incidents: "{{ incidents }}"
-          expect: Set splunk_microsoft_addons_password or splunk_microsoft_addons_token
+          expect: Set one of splunk_microsoft_addons_password, splunk_microsoft_addons_password_file
+        - name: a password and a password file
+          password_file: "{{ password_file }}"
+          incidents: "{{ incidents }}"
+          expect: and only one
+        - name: a password file that is not there
+          password: ""
+          password_file: /nonexistent/splunk.password
+          incidents: "{{ incidents }}"
+          expect: "/nonexistent/splunk.password: No such file"
         - name: a wrong password
           password: not-the-password
           incidents: "{{ incidents }}"

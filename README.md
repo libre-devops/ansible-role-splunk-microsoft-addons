@@ -30,7 +30,7 @@ The role talks to the REST handlers the add-ons themselves serve on Splunk's man
 4. Compares what Splunk holds with what you asked for, setting by setting, and sends a change only where they differ. It can also stop an input, start it again, or remove it.
 5. Reports what it made, changed, removed and left alone, and sets the `splunk_microsoft_addons_results` fact.
 
-Nothing is written to a `.conf` file and Splunk is not restarted. A certificate's private key is read on the host the role runs on and goes nowhere but Splunk. The role does not install the add-ons, make indexes, or create anything in Azure.
+Nothing is written to a `.conf` file and Splunk is not restarted. A certificate's private key is read on the host the role runs on and goes nowhere but Splunk, and Splunk's own password can be read there too. The role does not install the add-ons, make indexes, or create anything in Azure.
 
 ## Contents
 
@@ -149,11 +149,12 @@ With several search heads or heavy forwarders, run it on the one that holds the 
 
 ## Signing in to Splunk
 
-Give one of these:
+Give one of these, and only one:
 
 | Variables | Sign-in |
 |---|---|
 | `splunk_microsoft_addons_username` (default `admin`) and `splunk_microsoft_addons_password` | Basic authentication. |
+| `splunk_microsoft_addons_username` and `splunk_microsoft_addons_password_file` | The same, with the password read from a file on the host the role runs on. The file holds the password and nothing else. On a Splunk server that already keeps its administrator's password in a file only root reads, the password then never reaches the control node, a vault file or a pipeline's variables. |
 | `splunk_microsoft_addons_token` | A Splunk authentication token, sent as a bearer token. Make one under **Settings**, **Tokens**, with an expiry. |
 
 Splunk ships with a TLS certificate that no client trusts. On the Splunk server, to `127.0.0.1`, set `splunk_microsoft_addons_validate_certs: false`. To any other address, give Splunk a certificate you trust and leave the check on.
@@ -278,8 +279,9 @@ All variables start with `splunk_microsoft_addons_`. Defaults are in [`defaults/
 |---|---|---|
 | `splunk_microsoft_addons_url` | `https://127.0.0.1:8089` | Splunk's management address, as the host the role runs on reaches it. |
 | `splunk_microsoft_addons_username` | `admin` | The Splunk user to sign in as, with the password. |
-| `splunk_microsoft_addons_password` | `""` | The user's password. Give this or the token. |
-| `splunk_microsoft_addons_token` | `""` | A Splunk authentication token. Give this or the password. |
+| `splunk_microsoft_addons_password` | `""` | The user's password. Give this, the password file or the token. |
+| `splunk_microsoft_addons_password_file` | `""` | A file on the host the role runs on that holds the password and nothing else. |
+| `splunk_microsoft_addons_token` | `""` | A Splunk authentication token. |
 | `splunk_microsoft_addons_validate_certs` | `true` | Check Splunk's TLS certificate. |
 | `splunk_microsoft_addons_timeout` | `60` | Seconds to wait for each HTTP response. |
 | `splunk_microsoft_addons_wait` | `0` | Seconds to wait for a Splunk that is still starting, before giving up. |
@@ -400,7 +402,7 @@ splunk_microsoft_addons_event_hubs:
 | `... returned 400: Argument "..." is not supported by this handler` | A name under `settings` is not one of the input's settings. Check the add-on's `README/inputs.conf.spec`. |
 | `... returned 400: The following required arguments are missing: ...` | The add-on wants a setting the role did not send. Add it under `settings`, and please open an issue. |
 | `... returned 403` | The Splunk user may not change the add-on. Use one with the `admin` role. |
-| `...: No such file or directory`, or `Permission denied` | `splunk_microsoft_addons_certificate_file` is a path on the host the role runs on, not on the control node. Add `become: true` if only root may read it. |
+| `...: No such file or directory`, or `Permission denied` | `splunk_microsoft_addons_certificate_file` and `splunk_microsoft_addons_password_file` are paths on the host the role runs on, not on the control node. Add `become: true` if only root may read them. |
 | The run is green and nothing arrives | Read the input's own log in Splunk's log folder: `Splunk_TA_MS_Security_*.log` and `splunk_ta_microsoft_cloudservices_*.log`. A sign-in Microsoft refuses shows there, since neither add-on tries the account when it is made. So does a namespace that does not resolve: with a private endpoint, Splunk needs the private DNS zone. |
 | The same event twice | The input is set up on two Splunk servers, or two inputs share a consumer group. |
 | An account reports `secrets sent` on every run | `splunk_microsoft_addons_update_secrets` is `always`, or the certificate file changes between runs. |
@@ -454,6 +456,7 @@ Assumed, and handled defensively:
 - **Which version first took a certificate.** The Security add-on has been tried with one on 5.1.0 only, so the role accepts nothing older with a certificate. Lower `splunk_microsoft_addons_certificate_versions` if you know better. No lowest version is set for the Cloud Services add-on.
 - **A client secret.** The settings are from the add-ons' `.conf.spec` files (`password` in the Security add-on, `client_secret` in the Cloud Services add-on). No real secret has been tried.
 - **A Splunk authentication token.** Sent as `Authorization: Bearer`, as Splunk documents. Tried against the mock only.
+- **A password file.** Tried against the mock only.
 - **The government cloud.** `account_class_type` 2 is from the Cloud Services add-on's `.conf.spec`. Not tried.
 - **`event_types`.** Sent as one comma-separated setting, `streaming_event_types`, as the `.conf.spec` describes it. Not tried with a list of your own.
 - **Splunk Cloud.** Not tried. The role needs the add-ons' REST handlers on the management port, which Splunk Cloud opens only on request.
@@ -481,7 +484,7 @@ The `default` scenario runs on the control node:
 |---|---|
 | converge | Signs in with a password. Makes both accounts from a certificate file, an incidents input, a Defender event hub input, and two event hub inputs, one of them disabled and with a setting passed through. |
 | idempotence | A second run changes nothing. |
-| side_effect | Check mode plans a change and makes none. A run that finds everything right only reads, and leaves a stopped input stopped. A renewed certificate reaches both accounts once, and the run after it changes nothing. A token signs in, and two answers of 503 are sat out. An input is stopped and another removed. A client secret, another account name and the government cloud make a second account. Fourteen refusals each stop with the expected message, among them a wrong password, a certificate and a secret together, a missing certificate file, a setting the add-on does not know, a key value store that is down, and an add-on that is too old, disabled or not installed. None of them leaves anything behind. |
+| side_effect | Check mode plans a change and makes none. A run that finds everything right only reads, and leaves a stopped input stopped. A renewed certificate reaches both accounts once, and the run after it changes nothing. A password read from a file signs in. A token signs in, and two answers of 503 are sat out. An input is stopped and another removed. A client secret, another account name and the government cloud make a second account. Sixteen refusals each stop with the expected message, among them a wrong password, a certificate and a secret together, a missing certificate file, a setting the add-on does not know, a key value store that is down, and an add-on that is too old, disabled or not installed. None of them leaves anything behind. |
 | verify | Every account and input is exactly as expected, the accounts hold the renewed certificate, a fingerprint is kept for each account and for nothing else, and the counters match: one refused sign-in and two answers of 503. |
 | destroy | Stops the mock. It also runs first, to clear a mock left by a failed run. |
 

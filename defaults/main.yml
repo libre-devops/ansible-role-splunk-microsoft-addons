@@ -2,10 +2,11 @@
 # Every variable is described in README.md and validated by meta/argument_specs.yml.
 
 # Splunk's management port, as the host the role runs on reaches it, and how to sign in to
-# it: a user's password, or an authentication token.
+# it: a user's password, given here or in a file on that host, or an authentication token.
 splunk_microsoft_addons_url: https://127.0.0.1:8089
 splunk_microsoft_addons_username: admin
 splunk_microsoft_addons_password: ""
+splunk_microsoft_addons_password_file: ""
 splunk_microsoft_addons_token: ""
 splunk_microsoft_addons_validate_certs: true
 splunk_microsoft_addons_timeout: 60

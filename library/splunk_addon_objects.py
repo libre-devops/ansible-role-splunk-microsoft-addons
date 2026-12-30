@@ -39,10 +39,18 @@ options:
     type: str
     default: admin
   password:
-    description: The user's password. Give this or I(token).
+    description: The user's password. Give this, I(password_file) or I(token).
     type: str
+  password_file:
+    description:
+      - A file on the host the module runs on that holds the user's password and nothing else,
+        with or without a line ending after it. The password is read there, so it need never
+        reach the control node.
+    type: path
   token:
-    description: A Splunk authentication token, sent as a bearer token. Give this or I(password).
+    description:
+      - A Splunk authentication token, sent as a bearer token. Give this, I(password) or
+        I(password_file).
     type: str
   objects:
     description: The desired state, one entry per object, made in this order.
@@ -555,6 +563,11 @@ def read_secret(path):
     return text
 
 
+def one_line(text):
+    """A password from a file: what the file holds, less the line ending an editor leaves after it."""
+    return text.rstrip("\r\n")
+
+
 def apply_object(client, wanted, update_secrets, check_mode, read=read_secret):
     """Make one object match, and say what that took."""
     app, endpoint, name = wanted["app"], wanted["endpoint"], wanted["name"]
@@ -646,6 +659,7 @@ def main():
             "url": {"type": "str", "default": "https://127.0.0.1:8089"},
             "username": {"type": "str", "default": "admin"},
             "password": {"type": "str", "no_log": True},
+            "password_file": {"type": "path", "no_log": False},
             "token": {"type": "str", "no_log": True},
             "objects": {
                 "type": "list",
@@ -674,15 +688,21 @@ def main():
             "timeout": {"type": "int", "default": 60},
             "validate_certs": {"type": "bool", "default": True},
         },
-        required_one_of=[("password", "token")],
-        mutually_exclusive=[("password", "token")],
+        required_one_of=[("password", "password_file", "token")],
+        mutually_exclusive=[("password", "password_file", "token")],
         supports_check_mode=True,
     )
     params = module.params
+    password = params["password"] or ""
+    if params["password_file"]:
+        try:
+            password = one_line(read_secret(params["password_file"]))
+        except ValueError as error:
+            module.fail_json(msg=str(error), changed=False, results=[], splunk_version="", apps={})
     client = SplunkClient(
         params["url"],
         username=params["username"],
-        password=params["password"] or "",
+        password=password,
         token=params["token"] or "",
         timeout=params["timeout"],
         validate_certs=params["validate_certs"],

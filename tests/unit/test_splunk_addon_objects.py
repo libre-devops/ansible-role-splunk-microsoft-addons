@@ -508,6 +508,12 @@ def test_a_changed_setting_takes_the_secret_with_it():
     assert len(opener.calls) == 3
 
 
+def test_a_password_from_a_file_loses_its_line_ending_and_nothing_else():
+    assert m.one_line("secret\n") == "secret"
+    assert m.one_line("secret\r\n") == "secret"
+    assert m.one_line(" sec ret ") == " sec ret "
+
+
 def test_read_secret_reads_a_file_and_refuses_one_that_is_missing_or_empty(tmp_path):
     pem = tmp_path / "bundle.pem"
     pem.write_text("made up\n", encoding="utf-8")

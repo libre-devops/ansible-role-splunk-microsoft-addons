@@ -7,6 +7,7 @@
         name: libre_devops.splunk_microsoft_addons
       vars:
         splunk_microsoft_addons_password: "{{ case.password | default('molecule-admin-password') }}"
+        splunk_microsoft_addons_password_file: "{{ case.password_file | default('') }}"
         splunk_microsoft_addons_token: "{{ case.token | default('') }}"
         splunk_microsoft_addons_client_secret: "{{ case.client_secret | default('') }}"
         splunk_microsoft_addons_certificate_file: "{{ case.certificate_file | default(bundle) }}"
